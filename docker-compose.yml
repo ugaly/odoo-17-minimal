@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:15
+    container_name: odoo-db
+    environment:
+      - POSTGRES_DB=odoo-min
+      - POSTGRES_USER=odoo
+      - POSTGRES_PASSWORD=odoo
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+  # One-time init: installs base module into odoo-min so the DB is ready for the UI.
+  # On first run this takes ~1–2 min; on later runs it exits quickly.
+  odoo-init:
+    image: odoo:17
+    container_name: odoo-init
+    depends_on:
+      - db
+    environment:
+      - HOST=db
+      - USER=odoo
+      - PASSWORD=odoo
+    volumes:
+      - odoo_data:/var/lib/odoo
+      - ./addons:/mnt/extra-addons
+    command: odoo -d odoo-min -i base --stop-after-init
+    restart: "no"
+
+  odoo:
+    image: odoo:17
+    container_name: odoo-app
+    depends_on:
+      odoo-init:
+        condition: service_completed_successfully
+    ports:
+      - "8069:8069"
+    environment:
+      - HOST=db
+      - USER=odoo
+      - PASSWORD=odoo
+    volumes:
+      - odoo_data:/var/lib/odoo
+      - ./addons:/mnt/extra-addons
+
+volumes:
+  db_data:
+  odoo_data:
